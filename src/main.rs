@@ -355,6 +355,19 @@ impl eframe::App for MyWebCamApp {
                             .size(14.5)
                             .color(palette.text_primary),
                     );
+                    egui::Frame::NONE
+                        .fill(palette.bg_surface)
+                        .corner_radius(egui::CornerRadius::same(4))
+                        .stroke(egui::Stroke::new(1.0, palette.border_subtle))
+                        .inner_margin(egui::Margin::symmetric(5, 1))
+                        .show(ui, |ui| {
+                            ui.label(
+                                egui::RichText::new(concat!("v", env!("CARGO_PKG_VERSION")))
+                                    .monospace()
+                                    .size(10.0)
+                                    .color(palette.text_muted),
+                            );
+                        });
 
                     // Controles de dispositivo alinhados à direita
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
