@@ -1,0 +1,17 @@
+# Artefatos de compilação Rust
+/target/
+**/*.rs.bk
+*.pdb
+
+# Pasta local de distribuição de executáveis (publique binários em GitHub Releases)
+/dist/
+
+# Configurações locais geradas em tempo de execução
+mywebcam_settings.json
+
+# Sistema operacional e IDEs
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

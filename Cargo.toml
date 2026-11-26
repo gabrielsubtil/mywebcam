@@ -1,0 +1,33 @@
+[package]
+name = "mywebcam"
+version = "1.0.0"
+edition = "2024"
+authors = ["Gabriel Subtil <@subtil>"]
+description = "Mantenha as configurações da sua webcam sempre salvas e prontas para reuniões, lives no OBS, navegador e setup gamer no Windows."
+license = "MIT"
+repository = "https://github.com/gabrielsubtil/mywebcam"
+homepage = "https://github.com/gabrielsubtil/mywebcam"
+keywords = ["webcam", "directshow", "windows", "camera", "egui"]
+categories = ["multimedia::video", "gui", "os::windows-apis"]
+
+[dependencies]
+eframe = "0.37.0"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+windows = { version = "0.62.2", features = [
+    "Win32_Foundation",
+    "Win32_Media_DirectShow",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
+] }
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
