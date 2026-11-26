@@ -88,6 +88,9 @@ mod tests {
         );
     }
 
+    // MYWEBCAM_PORTABLE_DIR é lido apenas no Linux e exige caminho absoluto no
+    // sentido POSIX; no Windows esse caminho não é absoluto, então o teste não se aplica.
+    #[cfg(target_os = "linux")]
     #[test]
     fn appimage_profile_stays_next_to_portable_file() {
         assert_eq!(
