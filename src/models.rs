@@ -18,6 +18,9 @@ pub enum ControlCategory {
 }
 
 /// Tipo de controle visual mais adequado para exibir e editar uma propriedade na interface.
+/// Variantes exclusivas de uma plataforma ficam inertes na outra (ex.: `ExposureEv` é do
+/// DirectShow e `Exposure100us` é do V4L2), por isso o `allow(dead_code)` condicional.
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ControlWidgetKind {
     /// Controle deslizante numérico padrão com botões de passo fino.
@@ -30,6 +33,8 @@ pub enum ControlWidgetKind {
     Kelvin,
     /// Exposição exibida em EV e fração de segundo (ex.: `-5 (1/32s)`).
     ExposureEv,
+    /// Exposição do V4L2 em unidades de 100 µs (`exposure_time_absolute`), exibida em ms/µs.
+    Exposure100us,
     /// Valor exibido como porcentagem (ex.: `100%`).
     Percentage,
 }
@@ -92,6 +97,19 @@ impl CameraProperty {
 
     /// Determina o tipo de widget ideal para renderizar esta propriedade na UI.
     pub fn widget_kind(&self) -> ControlWidgetKind {
+        #[cfg(target_os = "linux")]
+        {
+            self.widget_kind_linux()
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            self.widget_kind_windows()
+        }
+    }
+
+    /// Mapeamento de widgets do backend Windows/DirectShow (comportamento original, inalterado).
+    #[cfg(not(target_os = "linux"))]
+    fn widget_kind_windows(&self) -> ControlWidgetKind {
         match (self.category, self.prop_id) {
             (ControlCategory::ProcAmp, 6) | (ControlCategory::ProcAmp, 8) => {
                 if self.min == 0 && self.max == 1 {
@@ -104,6 +122,38 @@ impl CameraProperty {
             (ControlCategory::ProcAmp, 13) => ControlWidgetKind::PowerLineFreq,
             (ControlCategory::CameraControl, 3) => ControlWidgetKind::Percentage,
             (ControlCategory::CameraControl, 4) => ControlWidgetKind::ExposureEv,
+            (ControlCategory::CameraControl, 19) => ControlWidgetKind::Toggle,
+            _ => {
+                if (self.min == 0 && self.max == 1 && self.step == 1)
+                    || (self.min == 0 && self.max == 0)
+                {
+                    ControlWidgetKind::Toggle
+                } else {
+                    ControlWidgetKind::Slider
+                }
+            }
+        }
+    }
+
+    /// Mapeamento de widgets do backend Linux/V4L2.
+    ///
+    /// Diferenças obrigatórias em relação ao Windows: a exposição do V4L2 é expressa em
+    /// unidades de 100 µs (não existe escala EV do DirectShow) e o zoom usa unidades
+    /// arbitrárias do driver (não é porcentagem). Balanço de branco continua em Kelvin real.
+    #[cfg(target_os = "linux")]
+    fn widget_kind_linux(&self) -> ControlWidgetKind {
+        match (self.category, self.prop_id) {
+            (ControlCategory::ProcAmp, 6) | (ControlCategory::ProcAmp, 8) => {
+                if self.min == 0 && self.max == 1 {
+                    ControlWidgetKind::Toggle
+                } else {
+                    ControlWidgetKind::Slider
+                }
+            }
+            (ControlCategory::ProcAmp, 7) => ControlWidgetKind::Kelvin,
+            (ControlCategory::ProcAmp, 13) => ControlWidgetKind::PowerLineFreq,
+            (ControlCategory::CameraControl, 3) => ControlWidgetKind::Slider,
+            (ControlCategory::CameraControl, 4) => ControlWidgetKind::Exposure100us,
             (ControlCategory::CameraControl, 19) => ControlWidgetKind::Toggle,
             _ => {
                 if (self.min == 0 && self.max == 1 && self.step == 1)
@@ -146,6 +196,15 @@ impl CameraProperty {
                     format!("+{} EV", self.value)
                 }
             }
+            ControlWidgetKind::Exposure100us => {
+                // `exposure_time_absolute` do V4L2 é medido em unidades de 100 µs.
+                let micros = i64::from(self.value) * 100;
+                if micros >= 1000 {
+                    format!("{},{:01} ms", micros / 1000, (micros % 1000) / 100)
+                } else {
+                    format!("{micros} µs")
+                }
+            }
             ControlWidgetKind::Slider => format!("{}", self.value),
         }
     }
@@ -165,7 +224,12 @@ pub struct CameraDeviceInfo {
 /// para os IDs da interface `IAMVideoProcAmp`.
 pub fn proc_amp_metadata(
     prop_id: i32,
-) -> (&'static str, &'static str, &'static str, (i32, i32, i32, i32)) {
+) -> (
+    &'static str,
+    &'static str,
+    &'static str,
+    (i32, i32, i32, i32),
+) {
     match prop_id {
         0 => (
             "Brilho",
@@ -264,7 +328,12 @@ pub fn proc_amp_metadata(
 /// para os IDs da interface `IAMCameraControl`.
 pub fn cam_ctrl_metadata(
     prop_id: i32,
-) -> (&'static str, &'static str, &'static str, (i32, i32, i32, i32)) {
+) -> (
+    &'static str,
+    &'static str,
+    &'static str,
+    (i32, i32, i32, i32),
+) {
     match prop_id {
         0 => (
             "Panorâmica (Pan)",

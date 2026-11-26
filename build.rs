@@ -15,7 +15,10 @@ fn main() {
             "MyWebCam — Controle direto e perfis salvos para webcams",
         );
         res.set("OriginalFilename", "MyWebCam.exe");
-        res.set("LegalCopyright", "Copyright (c) 2026 Gabriel Subtil (@subtil) - MIT");
+        res.set(
+            "LegalCopyright",
+            "Copyright (c) 2026 Gabriel Subtil (@subtil) - MIT",
+        );
         res.compile()
             .expect("Falha ao compilar recursos e ícone do executável Windows");
     }

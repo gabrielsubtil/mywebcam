@@ -1,0 +1,41 @@
+#!/bin/sh
+# AppRun do MyWebCam AppImage (type 2).
+#
+# Responsabilidades:
+#  1. localizar o binário real dentro do AppDir (montagem efêmera do AppImage);
+#  2. exportar MYWEBCAM_PORTABLE_DIR apontando para a pasta do ARQUIVO .AppImage
+#     real (fora da montagem temporária), de modo que mywebcam_settings.json
+#     fique ao lado do AppImage;
+#  3. executar o binário preservando argumentos e status de saída.
+#
+# Nada de LD_LIBRARY_PATH: o binário é ligado ao sistema de propósito, para usar
+# o driver GL/X11/xkb da máquina do usuário.
+set -eu
+
+APPDIR=$(dirname -- "$(readlink -f -- "$0")")
+PORTABLE_DIR=''
+
+# O runtime type2 exporta APPIMAGE com o caminho canônico do arquivo em execução
+# (inclusive em --appimage-extract-and-run). readlink -f resolve symlinks, então
+# o perfil fica ao lado do arquivo real, mesmo com link simbólico.
+if [ -n "${APPIMAGE:-}" ]; then
+    APPIMAGE_REAL=$(readlink -f -- "${APPIMAGE}" 2>/dev/null || printf '%s' "${APPIMAGE}")
+    PORTABLE_DIR=$(dirname -- "${APPIMAGE_REAL}")
+else
+    # AppRun chamado fora do runtime (árvore extraída à mão): usa a pasta que
+    # contém o AppDir extraído. Dentro da montagem (/tmp/.mount_*) não há onde
+    # persistir nada, portanto não exporta.
+    case "${APPDIR}" in
+        /tmp/.mount_*|/tmp/appimage_extracted_*) PORTABLE_DIR='' ;;
+        *) PORTABLE_DIR=$(dirname -- "${APPDIR}") ;;
+    esac
+fi
+
+if [ -n "${PORTABLE_DIR}" ] && [ "${PORTABLE_DIR#/}" != "${PORTABLE_DIR}" ]; then
+    MYWEBCAM_PORTABLE_DIR=${PORTABLE_DIR}
+    export MYWEBCAM_PORTABLE_DIR
+else
+    echo "AppRun: aviso: pasta do AppImage nao determinada; MYWEBCAM_PORTABLE_DIR nao sera exportado" >&2
+fi
+
+exec "${APPDIR}/usr/bin/mywebcam" "$@"

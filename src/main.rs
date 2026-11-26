@@ -6,32 +6,62 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(target_os = "linux")]
+mod cli;
+#[cfg(not(target_os = "linux"))]
 mod directshow;
 mod icons;
 mod models;
 mod settings;
 mod theme;
+#[cfg(target_os = "linux")]
+mod v4l2;
 
 use eframe::egui;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+#[cfg(not(target_os = "linux"))]
 use crate::directshow::DirectShowSession;
+// No Linux a sessão V4L2 expõe exatamente a mesma superfície pública usada pela interface
+// (`devices`, `bind_device`, `read_all_properties`, `apply_property`), por isso o alias.
 use crate::icons::{
     icon_button_refresh, icon_button_reset, icon_button_theme, modern_toggle_switch,
     paint_brand_icon,
 };
-use crate::models::{
-    CameraProperty, ControlCategory, ControlWidgetKind, FLAG_AUTO, FLAG_MANUAL, cam_ctrl_metadata,
-    proc_amp_metadata,
-};
+use crate::models::{CameraProperty, ControlCategory, ControlWidgetKind, FLAG_AUTO, FLAG_MANUAL};
+#[cfg(not(target_os = "linux"))]
+use crate::models::{cam_ctrl_metadata, proc_amp_metadata};
 use crate::settings::{
     SavedPropValue, SavedSettingsFile, load_settings, resolve_settings_path, save_settings,
 };
 use crate::theme::{ThemePalette, apply_theme_visuals};
+#[cfg(target_os = "linux")]
+use crate::v4l2::V4l2Session as DirectShowSession;
 
 /// Bytes RGBA 64x64 do ícone oficial da aplicação embutidos em tempo de compilação.
 const APP_ICON_RGBA: &[u8] = include_bytes!("../assets/icon_64.rgba");
+
+/// Localiza o índice da câmera cujo perfil salvo deve ser restaurado.
+///
+/// O perfil é gravado com `profile_key` (Linux: `linux:<by-id>`; Windows: nome amigável), então
+/// a comparação usa a mesma chave. O nome amigável continua aceito como formato legado — arquivos
+/// gravados por versões anteriores (e os do Windows) guardavam apenas o nome.
+fn find_saved_camera_index(
+    last_saved: Option<&str>,
+    devices: &[crate::models::CameraDeviceInfo],
+    profile_key_of: impl Fn(usize) -> String,
+) -> Option<usize> {
+    let wanted = last_saved?.trim();
+    if wanted.is_empty() {
+        return None;
+    }
+    devices
+        .iter()
+        .enumerate()
+        .find(|(idx, dev)| profile_key_of(*idx) == wanted || dev.friendly_name == wanted)
+        .map(|(idx, _)| idx)
+}
 
 /// Constrói o `egui::IconData` da janela a partir dos bytes RGBA embutidos.
 fn load_window_icon() -> Arc<egui::IconData> {
@@ -67,23 +97,20 @@ impl MyWebCamApp {
 
         let session = DirectShowSession::new();
 
-        // Prioriza a última câmera utilizada; caso não esteja conectada, escolhe a primeira com controles suportados.
-        let best_idx = saved_settings
-            .last_camera_name
-            .as_deref()
-            .and_then(|last_name| {
-                session
-                    .devices
-                    .iter()
-                    .position(|d| d.friendly_name == last_name)
-            })
-            .or_else(|| {
-                session
-                    .devices
-                    .iter()
-                    .position(|d| d.has_proc_amp || d.has_cam_ctrl)
-            })
-            .unwrap_or(0);
+        // Prioriza a última câmera utilizada (comparando a mesma chave de perfil que foi salva);
+        // caso não esteja conectada, escolhe a primeira com controles suportados.
+        let best_idx = find_saved_camera_index(
+            saved_settings.last_camera_name.as_deref(),
+            &session.devices,
+            |idx| session.profile_key(idx),
+        )
+        .or_else(|| {
+            session
+                .devices
+                .iter()
+                .position(|d| d.has_proc_amp || d.has_cam_ctrl)
+        })
+        .unwrap_or(0);
 
         let mut app = Self {
             session,
@@ -100,14 +127,26 @@ impl MyWebCamApp {
         if !app.session.devices.is_empty() {
             app.select_device(best_idx);
         } else {
-            app.properties = Self::demo_properties();
-            app.status_message = "Nenhuma câmera detectada (modo demonstração)".to_string();
+            #[cfg(not(target_os = "linux"))]
+            {
+                app.properties = Self::demo_properties();
+                app.status_message = "Nenhuma câmera detectada (modo demonstração)".to_string();
+            }
+            #[cfg(target_os = "linux")]
+            {
+                // Linux: nunca simular hardware. Sem câmera é erro explícito na barra de status
+                // e todos os controles aparecem como não suportados ("N/D").
+                app.properties = app.session.read_all_properties();
+                app.status_message = app.session.no_device_message();
+                app.status_is_error = true;
+            }
         }
 
         app
     }
 
     /// Gera um conjunto de propriedades de demonstração quando nenhuma webcam física está conectada.
+    #[cfg(not(target_os = "linux"))]
     fn demo_properties() -> Vec<CameraProperty> {
         let mut props = Vec::new();
         for id in [0, 1, 3, 4, 7, 8, 9, 13] {
@@ -166,8 +205,18 @@ impl MyWebCamApp {
         self.selected_device_idx = idx;
         if idx < self.session.devices.len() {
             self.properties = self.session.bind_device(idx);
-            let dev_name = self.session.devices[idx].friendly_name.clone();
+            // Chave estável de perfil (no Windows é o nome amigável; no Linux, `/dev/v4l/by-id`).
+            let dev_name = self.session.profile_key(idx);
             let supported_count = self.session.devices[idx].supported_count;
+
+            #[cfg(target_os = "linux")]
+            {
+                if let Some(err) = self.session.open_error.clone() {
+                    self.status_message = err;
+                    self.status_is_error = true;
+                    return;
+                }
+            }
 
             let applied_from_profile = self.apply_saved_profile(&dev_name);
             if applied_from_profile > 0 {
@@ -177,9 +226,18 @@ impl MyWebCamApp {
             }
             self.status_is_error = false;
         } else {
-            self.properties = Self::demo_properties();
-            self.status_message = "Nenhuma câmera detectada (demonstração)".to_string();
-            self.status_is_error = false;
+            #[cfg(not(target_os = "linux"))]
+            {
+                self.properties = Self::demo_properties();
+                self.status_message = "Nenhuma câmera detectada (demonstração)".to_string();
+                self.status_is_error = false;
+            }
+            #[cfg(target_os = "linux")]
+            {
+                self.properties = self.session.read_all_properties();
+                self.status_message = self.session.no_device_message();
+                self.status_is_error = true;
+            }
         }
     }
 
@@ -191,9 +249,11 @@ impl MyWebCamApp {
 
         let mut applied = 0;
         for saved in &saved_list {
-            if let Some(prop) = self.properties.iter_mut().find(|p| {
-                p.supported && p.category == saved.category && p.prop_id == saved.prop_id
-            }) {
+            if let Some(prop) = self
+                .properties
+                .iter_mut()
+                .find(|p| p.supported && p.category == saved.category && p.prop_id == saved.prop_id)
+            {
                 prop.value = saved.value.clamp(prop.min, prop.max);
                 if saved.flags != 0 {
                     prop.current_flags = saved.flags;
@@ -235,12 +295,7 @@ impl MyWebCamApp {
 
     /// Salva o perfil atual da câmera selecionada e a preferência de tema em `mywebcam_settings.json`.
     fn save_current_settings(&mut self) {
-        let cam_name = self
-            .session
-            .devices
-            .get(self.selected_device_idx)
-            .map(|d| d.friendly_name.clone())
-            .unwrap_or_else(|| "DefaultCamera".to_string());
+        let cam_name = self.session.profile_key(self.selected_device_idx);
 
         let saved_list: Vec<SavedPropValue> = self
             .properties
@@ -451,7 +506,8 @@ impl eframe::App for MyWebCamApp {
                     } else {
                         palette.status_ok
                     };
-                    ui.painter().circle_filled(dot_rect.center(), 3.2, dot_color);
+                    ui.painter()
+                        .circle_filled(dot_rect.center(), 3.2, dot_color);
 
                     ui.label(
                         egui::RichText::new(&self.status_message)
@@ -679,8 +735,7 @@ impl MyWebCamApp {
                     .iter()
                     .enumerate()
                     .filter(|(_, p)| {
-                        p.category == ControlCategory::ProcAmp
-                            && (p.supported || show_unsupported)
+                        p.category == ControlCategory::ProcAmp && (p.supported || show_unsupported)
                     })
                     .map(|(idx, _)| idx)
                     .collect();
@@ -739,9 +794,7 @@ impl MyWebCamApp {
                         let count = self
                             .properties
                             .iter()
-                            .filter(|p| {
-                                p.category == ControlCategory::CameraControl && p.supported
-                            })
+                            .filter(|p| p.category == ControlCategory::CameraControl && p.supported)
                             .count();
                         ui.label(
                             egui::RichText::new(format!("{count} ativos"))
@@ -830,7 +883,8 @@ impl MyWebCamApp {
 
 /// Desenha uma linha divisória horizontal sutil de `1px` entre itens de um card.
 fn paint_subtle_divider(ui: &mut egui::Ui, color: egui::Color32) {
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 1.0), egui::Sense::hover());
+    let (rect, _) =
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), 1.0), egui::Sense::hover());
     ui.painter().line_segment(
         [
             egui::pos2(rect.left(), rect.center().y),
@@ -937,9 +991,7 @@ fn render_refined_property_row(
                                 .inner_margin(egui::Margin::same(2))
                                 .show(ui, |ui| {
                                     ui.spacing_mut().item_spacing.x = 2.0;
-                                    for (val, label) in
-                                        [(0, "Off"), (1, "50 Hz"), (2, "60 Hz")]
-                                    {
+                                    for (val, label) in [(0, "Off"), (1, "50 Hz"), (2, "60 Hz")] {
                                         if val >= prop.min
                                             && val <= prop.max
                                             && segmented_pill(ui, label, prop.value == val, palette)
@@ -1091,6 +1143,14 @@ fn render_refined_property_row(
 }
 
 fn main() -> eframe::Result {
+    #[cfg(target_os = "linux")]
+    {
+        // Comandos de diagnóstico/autoteste não abrem janela nem iniciam stream.
+        if let crate::cli::CliOutcome::Exit(code) = crate::cli::handle_args() {
+            std::process::exit(code);
+        }
+    }
+
     let viewport = egui::ViewportBuilder::default()
         .with_title("MyWebCam")
         .with_icon(load_window_icon())
@@ -1107,4 +1167,69 @@ fn main() -> eframe::Result {
         options,
         Box::new(|cc| Ok(Box::new(MyWebCamApp::new(cc)))),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::models::CameraDeviceInfo;
+
+    fn dev(name: &str) -> CameraDeviceInfo {
+        CameraDeviceInfo {
+            index: 0,
+            friendly_name: name.to_string(),
+            has_proc_amp: true,
+            has_cam_ctrl: false,
+            supported_count: 5,
+        }
+    }
+
+    // Achado 1: o perfil é salvo por chave estável, então a restauração precisa
+    // comparar a mesma chave (e ainda aceitar perfis antigos gravados pelo nome).
+    #[test]
+    fn restaura_perfil_pela_chave_estavel_salva() {
+        let devices = vec![dev("HD WebCam"), dev("Integrated Camera")];
+        let keys = ["linux:usb-Cam-A".to_string(), "linux:usb-Cam-B".to_string()];
+        assert_eq!(
+            find_saved_camera_index(Some("linux:usb-Cam-B"), &devices, |i| keys[i].clone()),
+            Some(1),
+            "perfil salvo com chave by-id deve ser restaurado"
+        );
+    }
+
+    #[test]
+    fn aceita_nome_amigavel_legado() {
+        // Formato antigo (e do Windows): o arquivo guardava o nome amigável.
+        let devices = vec![dev("HD WebCam"), dev("Integrated Camera")];
+        assert_eq!(
+            find_saved_camera_index(Some("Integrated Camera"), &devices, |_| "linux:x"
+                .to_string()),
+            Some(1)
+        );
+    }
+
+    #[test]
+    fn nome_amigavel_repetido_nao_impede_match_pela_chave() {
+        let devices = vec![dev("HD WebCam"), dev("HD WebCam#2")];
+        let keys = ["linux:usb-Cam-A".to_string(), "linux:usb-Cam-B".to_string()];
+        assert_eq!(
+            find_saved_camera_index(Some("linux:usb-Cam-B"), &devices, |i| keys[i].clone()),
+            Some(1)
+        );
+    }
+
+    #[test]
+    fn perfil_de_camera_ausente_nao_seleciona_outra_camera() {
+        let devices = vec![dev("HD WebCam")];
+        assert_eq!(
+            find_saved_camera_index(Some("linux:usb-Desconectada"), &devices, |_| {
+                "linux:usb-Cam-A".to_string()
+            }),
+            None
+        );
+        assert_eq!(
+            find_saved_camera_index(None, &devices, |_| "linux:x".to_string()),
+            None
+        );
+    }
 }

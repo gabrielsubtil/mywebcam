@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=MyWebCam
+GenericName=Camera Control
+Comment=Controle de brilho, contraste e exposicao de webcams V4L2
+Exec=mywebcam
+Icon=mywebcam
+Terminal=false
+Categories=AudioVideo;Video;Settings;
+Keywords=camera;webcam;v4l2;brightness;contrast;
+StartupNotify=true

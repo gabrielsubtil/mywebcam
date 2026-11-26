@@ -117,7 +117,9 @@ impl DirectShowSession {
                                 let (mut min, mut max, mut step, mut def, mut caps) =
                                     (0, 0, 0, 0, 0);
                                 if pa
-                                    .GetRange(id, &mut min, &mut max, &mut step, &mut def, &mut caps)
+                                    .GetRange(
+                                        id, &mut min, &mut max, &mut step, &mut def, &mut caps,
+                                    )
                                     .is_ok()
                                 {
                                     has_proc_amp = true;
@@ -130,7 +132,9 @@ impl DirectShowSession {
                                 let (mut min, mut max, mut step, mut def, mut caps) =
                                     (0, 0, 0, 0, 0);
                                 if cc
-                                    .GetRange(id, &mut min, &mut max, &mut step, &mut def, &mut caps)
+                                    .GetRange(
+                                        id, &mut min, &mut max, &mut step, &mut def, &mut caps,
+                                    )
                                     .is_ok()
                                 {
                                     has_cam_ctrl = true;
@@ -366,6 +370,15 @@ impl DirectShowSession {
             }
         }
         Ok(())
+    }
+    /// Chave estável usada para salvar/restaurar o perfil de uma câmera.
+    ///
+    /// No Windows a chave é o próprio nome amigável do DirectShow (comportamento original).
+    pub fn profile_key(&self, index: usize) -> String {
+        self.devices
+            .get(index)
+            .map(|d| d.friendly_name.clone())
+            .unwrap_or_else(|| "DefaultCamera".to_string())
     }
 }
 

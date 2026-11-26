@@ -39,42 +39,42 @@ impl ThemePalette {
         if is_dark {
             // Modo Escuro: Grafite neutro refinado + Azul Aço corporativo
             Self {
-                bg_main: egui::Color32::from_rgb(15, 17, 21),          // #0F1115
+                bg_main: egui::Color32::from_rgb(15, 17, 21), // #0F1115
                 bg_header_footer: egui::Color32::from_rgb(19, 22, 28), // #13161C
-                bg_card: egui::Color32::from_rgb(22, 26, 33),          // #161A21
-                bg_surface: egui::Color32::from_rgb(29, 34, 44),       // #1D222C
-                bg_hover: egui::Color32::from_rgb(36, 43, 56),         // #242B38
-                bg_badge: egui::Color32::from_rgb(17, 20, 26),         // #11141A
-                border_subtle: egui::Color32::from_rgb(36, 42, 54),    // #242A36
-                border_control: egui::Color32::from_rgb(48, 56, 72),   // #303848
-                text_primary: egui::Color32::from_rgb(236, 240, 247),  // #ECF0F7
-                text_secondary: egui::Color32::from_rgb(168, 179, 198),// #A8B3C6
-                text_muted: egui::Color32::from_rgb(107, 118, 138),    // #6B768A
-                accent: egui::Color32::from_rgb(59, 130, 246),         // #3B82F6 (Azul Aço)
+                bg_card: egui::Color32::from_rgb(22, 26, 33), // #161A21
+                bg_surface: egui::Color32::from_rgb(29, 34, 44), // #1D222C
+                bg_hover: egui::Color32::from_rgb(36, 43, 56), // #242B38
+                bg_badge: egui::Color32::from_rgb(17, 20, 26), // #11141A
+                border_subtle: egui::Color32::from_rgb(36, 42, 54), // #242A36
+                border_control: egui::Color32::from_rgb(48, 56, 72), // #303848
+                text_primary: egui::Color32::from_rgb(236, 240, 247), // #ECF0F7
+                text_secondary: egui::Color32::from_rgb(168, 179, 198), // #A8B3C6
+                text_muted: egui::Color32::from_rgb(107, 118, 138), // #6B768A
+                accent: egui::Color32::from_rgb(59, 130, 246), // #3B82F6 (Azul Aço)
                 on_accent: egui::Color32::WHITE,
-                status_ok: egui::Color32::from_rgb(59, 130, 246),      // Azul Aço consistente
-                status_err: egui::Color32::from_rgb(224, 92, 92),      // Vermelho sóbrio
+                status_ok: egui::Color32::from_rgb(59, 130, 246), // Azul Aço consistente
+                status_err: egui::Color32::from_rgb(224, 92, 92), // Vermelho sóbrio
                 switch_off: egui::Color32::from_rgb(42, 49, 62),
                 switch_knob: egui::Color32::from_rgb(241, 245, 249),
             }
         } else {
             // Modo Claro: Monocromático Grafite/Branco ultra minimalista estilo estúdio
             Self {
-                bg_main: egui::Color32::from_rgb(244, 245, 247),       // #F4F5F7
+                bg_main: egui::Color32::from_rgb(244, 245, 247), // #F4F5F7
                 bg_header_footer: egui::Color32::from_rgb(255, 255, 255),
-                bg_card: egui::Color32::from_rgb(255, 255, 255),       // #FFFFFF
-                bg_surface: egui::Color32::from_rgb(241, 242, 245),    // #F1F2F5
-                bg_hover: egui::Color32::from_rgb(231, 233, 238),      // #E7E9EE
-                bg_badge: egui::Color32::from_rgb(245, 246, 248),      // #F5F6F8
+                bg_card: egui::Color32::from_rgb(255, 255, 255), // #FFFFFF
+                bg_surface: egui::Color32::from_rgb(241, 242, 245), // #F1F2F5
+                bg_hover: egui::Color32::from_rgb(231, 233, 238), // #E7E9EE
+                bg_badge: egui::Color32::from_rgb(245, 246, 248), // #F5F6F8
                 border_subtle: egui::Color32::from_rgb(228, 231, 236), // #E4E7EC
-                border_control: egui::Color32::from_rgb(208, 213, 221),// #D0D5DD
-                text_primary: egui::Color32::from_rgb(24, 24, 27),     // #18181B (Grafite)
-                text_secondary: egui::Color32::from_rgb(82, 82, 91),   // #52525B
-                text_muted: egui::Color32::from_rgb(138, 143, 152),    // #8A8F98
-                accent: egui::Color32::from_rgb(24, 24, 27),           // #18181B (Monocromático)
+                border_control: egui::Color32::from_rgb(208, 213, 221), // #D0D5DD
+                text_primary: egui::Color32::from_rgb(24, 24, 27), // #18181B (Grafite)
+                text_secondary: egui::Color32::from_rgb(82, 82, 91), // #52525B
+                text_muted: egui::Color32::from_rgb(138, 143, 152), // #8A8F98
+                accent: egui::Color32::from_rgb(24, 24, 27),     // #18181B (Monocromático)
                 on_accent: egui::Color32::WHITE,
-                status_ok: egui::Color32::from_rgb(39, 39, 42),        // Grafite sóbrio
-                status_err: egui::Color32::from_rgb(185, 28, 28),      // Vermelho editorial
+                status_ok: egui::Color32::from_rgb(39, 39, 42), // Grafite sóbrio
+                status_err: egui::Color32::from_rgb(185, 28, 28), // Vermelho editorial
                 switch_off: egui::Color32::from_rgb(212, 215, 222),
                 switch_knob: egui::Color32::WHITE,
             }

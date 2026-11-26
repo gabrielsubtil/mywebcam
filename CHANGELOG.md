@@ -6,6 +6,15 @@ O formato segue as diretrizes de [Keep a Changelog](https://keepachangelog.com/p
 
 ---
 
+## [Não lançado]
+
+### Adicionado
+- Suporte Linux x86_64 com backend V4L2 nativo, preservando o backend Windows DirectShow.
+- Executável portátil Linux, sem instalador, serviço ou autostart; perfis ao lado do executável.
+- Exposição em unidades V4L2, identidade de câmera separada dos perfis Windows e erros explícitos quando não há câmera.
+- Diagnóstico e autoteste por linha de comando no Linux, testes unitários e guia README-LINUX.md.
+- Compilação Linux testada em Mint 22.3; requer glibc ≥ 2.39 e X11/XWayland.
+
 ## [1.0.0] - 2026-11-26
 
 ### Adicionado

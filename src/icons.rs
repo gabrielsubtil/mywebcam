@@ -7,7 +7,13 @@ use eframe::egui;
 use std::f32::consts::TAU;
 
 /// Desenha o símbolo minimalista de lente óptica da marca MyWebCam no cabeçalho.
-pub fn paint_brand_icon(ui: &mut egui::Ui, size: f32, bg: egui::Color32, accent: egui::Color32, border: egui::Color32) {
+pub fn paint_brand_icon(
+    ui: &mut egui::Ui,
+    size: f32,
+    bg: egui::Color32,
+    accent: egui::Color32,
+    border: egui::Color32,
+) {
     let (rect, _) = ui.allocate_exact_size(egui::vec2(size, size), egui::Sense::hover());
     let p = ui.painter();
     let c = rect.center();
@@ -76,11 +82,17 @@ pub fn icon_button_refresh(
     let a2 = start_angle - 0.85;
     let len = size * 0.13;
     p.line_segment(
-        [tip, egui::pos2(tip.x + len * a1.cos(), tip.y + len * a1.sin())],
+        [
+            tip,
+            egui::pos2(tip.x + len * a1.cos(), tip.y + len * a1.sin()),
+        ],
         stroke,
     );
     p.line_segment(
-        [tip, egui::pos2(tip.x + len * a2.cos(), tip.y + len * a2.sin())],
+        [
+            tip,
+            egui::pos2(tip.x + len * a2.cos(), tip.y + len * a2.sin()),
+        ],
         stroke,
     );
 
@@ -209,7 +221,11 @@ pub fn modern_toggle_switch(
     }
 
     let knob_x = egui::lerp((rect.left() + radius)..=(rect.right() - radius), anim);
-    p.circle_filled(egui::pos2(knob_x, rect.center().y), radius - 2.5, knob_color);
+    p.circle_filled(
+        egui::pos2(knob_x, rect.center().y),
+        radius - 2.5,
+        knob_color,
+    );
 
     changed
 }

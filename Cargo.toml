@@ -14,6 +14,12 @@ categories = ["multimedia::video", "gui", "os::windows-apis"]
 eframe = "0.37.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
+
+# Backend Linux: ioctls V4L2 diretos via libc (sem depender de v4l2-ctl em runtime).
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
 windows = { version = "0.62.2", features = [
     "Win32_Foundation",
     "Win32_Media_DirectShow",
